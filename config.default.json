@@ -1,0 +1,13 @@
+{
+  "title": "Desk",
+  "hotkey": "win+alt+space",
+  "hotCorner": { "enabled": true, "delayMs": 250 },
+  "desktop": "",
+  "claudeLimitTokens": null,
+  "claudeHistoryDays": 14,
+  "idleMinutes": 3,
+  "dashboard": true,
+  "linkGroups": [],
+  "_layout_note": "One entry per desktop icon column, left to right. The launcher names its categories from these (same name twice in a row = one category). desktop-layout.ps1 arranges the desktop to match; 'add' = Start-menu apps to put on the desktop first (name -> app ID from Get-StartApps).",
+  "layout": { "add": {}, "columns": [] }
+}

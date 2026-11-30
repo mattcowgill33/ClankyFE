@@ -1,0 +1,13 @@
+.venv/
+.webview/
+__pycache__/
+ui/icons/
+hotkey-error.txt
+*.log
+build/
+dist/
+installer/
+*.spec
+config.json
+ui/_*
+.claude/
