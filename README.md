@@ -22,7 +22,7 @@ Needs PyInstaller in `.venv` and Inno Setup 6 (`winget install JRSoftware.InnoSe
 Needs Python 3 (`winget install Python.Python.3.12`) and Windows 11.
 
 ```powershell
-git clone https://github.com/mattcowgill33/ClankyFE-stable
+git clone https://github.com/mattcowgill33/ClankyFE
 cd ClankyFE
 powershell -ExecutionPolicy Bypass -File setup.ps1          # add -NoStartup to skip starting at login
 ```
