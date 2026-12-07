@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>MongoFE Dashboard</title>
+<link rel="stylesheet" href="theme.css">
+<style>
+:root { --dim: var(--ink-2); --faint: var(--ink-3); }
+canvas#bg { opacity: .8; }
+main { position: relative; z-index: 2; height: 100%; padding: 52px 56px; display: grid; gap: 22px;
+  grid-template-columns: 1fr 1fr 1fr 1fr; grid-template-rows: auto 1fr 250px auto; }
+.card { background: var(--glass); border: 1px solid var(--line); border-radius: 22px; backdrop-filter: blur(18px); padding: 22px 24px; position: relative; overflow: hidden; }
+.k { font-size: 15px; font-weight: 600; color: var(--dim); }
+.big { font-size: 36px; font-weight: 300; margin-top: 2px; }
+.big small { font-size: 15px; color: var(--dim); margin-left: 4px; }
+.sub { font-size: 14px; color: var(--dim); margin-top: 2px; }
+
+/* header */
+#head { grid-column: 1 / 4; display: flex; align-items: flex-end; gap: 36px; padding: 0 4px; }
+#head .t { font-size: 128px; font-weight: 200; letter-spacing: -.03em; line-height: .9; }
+#head .d { font-size: 22px; color: var(--ink); font-weight: 300; }
+#head .u { font-size: 15px; color: var(--faint); margin-top: 6px; }
+
+/* claude */
+#claude { grid-column: 4; grid-row: 1; display: flex; gap: 18px; align-items: center; }
+#claude .ring { position: relative; width: 112px; height: 112px; flex: none; display: grid; place-items: center; }
+#claude svg { position: absolute; inset: 0; transform: rotate(-90deg); }
+#claude circle { fill: none; stroke-width: 7; }
+#claude .tr { stroke: rgba(255,255,255,.07); }
+#claude .fg { stroke: url(#cg); stroke-linecap: round; transition: stroke-dashoffset 1.2s var(--ease); }
+#claude .pct { font-size: 26px; font-weight: 300; }
+#claude .hist { display: flex; align-items: flex-end; gap: 4px; height: 34px; margin-top: 10px; }
+#claude .hist i { width: 9px; border-radius: 2px; background: rgba(122,162,247,.35); min-height: 2px; }
+#claude .hist i.on { background: var(--accent); }
+
+/* now playing */
+#np { grid-column: 1 / 3; grid-row: 2; display: flex; gap: 32px; align-items: center; padding: 28px; }
+#np .art { width: 300px; height: 300px; border-radius: 18px; flex: none; background: linear-gradient(135deg, #1a2030, #10131b) center/cover;
+  box-shadow: 0 30px 80px -20px rgba(0,0,0,.7); }
+#np .meta { flex: 1; min-width: 0; }
+#np .title { font-size: 36px; font-weight: 300; line-height: 1.15; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-top: 8px; }
+#np .artist { font-size: 19px; color: var(--dim); margin-top: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#np .prog { height: 4px; background: rgba(255,255,255,.08); border-radius: 2px; margin-top: 30px; overflow: hidden; }
+#np .prog i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--violet), var(--accent)); }
+#np .times { display: flex; justify-content: space-between; font-size: 13px; color: var(--faint); margin-top: 8px; }
+#np .ctl { display: flex; gap: 10px; margin-top: 22px; }
+#np button { width: 52px; height: 52px; display: grid; place-items: center; border-radius: 26px; color: var(--dim); background: rgba(255,255,255,.04); }
+#np button:hover { background: rgba(255,255,255,.09); color: var(--ink); }
+#np button.main { background: var(--ink); color: #0b0d14; }
+#np button.main:hover { background: #fff; color: #0b0d14; }
+#np svg { width: 20px; height: 20px; fill: currentColor; }
+#np.idle .art, #np.idle .prog, #np.idle .times, #np.idle .ctl { opacity: .4; }
+#np.idle .title { color: var(--dim); }
+#np .glow { position: absolute; inset: -40%; background-size: cover; background-position: center; filter: blur(80px) saturate(1.4); opacity: .22; z-index: -1; transition: background-image .6s; }
+
+/* top apps */
+#top { grid-column: 3 / 5; grid-row: 2; }
+#top table { width: 100%; border-collapse: collapse; margin-top: 14px; font-variant-numeric: tabular-nums; table-layout: fixed; }
+#top td { padding: 9px 0; font-size: 16px; border-bottom: 1px solid rgba(255,255,255,.05); }
+#top td.n { width: 46%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-right: 12px; }
+#top td.bar { width: 18%; padding-right: 10px; }
+#top td.bar div { height: 4px; border-radius: 2px; background: rgba(255,255,255,.06); overflow: hidden; }
+#top td.bar i { display: block; height: 100%; background: var(--accent); border-radius: 2px; transition: width 1s var(--ease); }
+#top td.v { text-align: right; color: var(--dim); font-size: 14px; width: 18%; white-space: nowrap; }
+
+/* graphs */
+.g { grid-row: 3; display: flex; flex-direction: column; }
+.g .row { display: flex; justify-content: space-between; align-items: flex-start; }
+.g canvas { flex: 1; width: 100%; min-height: 0; margin-top: 10px; }
+.g .side { text-align: right; }
+.cores { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 3px; margin-top: 12px; height: 30px; }
+.cores i { background: rgba(255,255,255,.05); border-radius: 2px; position: relative; overflow: hidden; }
+.cores i b { position: absolute; left: 0; right: 0; bottom: 0; background: var(--accent); opacity: .8; transition: height .8s var(--ease); }
+.hot .big { color: var(--hot); }
+
+/* drives */
+#drives { grid-column: 1 / 5; grid-row: 4; display: flex; gap: 44px; align-items: center; padding: 18px 26px; }
+.dr { flex: 1; max-width: 360px; }
+.dr .l { display: flex; justify-content: space-between; font-size: 14px; }
+.dr .l span { color: var(--dim); font-variant-numeric: tabular-nums; }
+.dr .b { height: 4px; border-radius: 2px; background: rgba(255,255,255,.06); margin-top: 8px; overflow: hidden; }
+.dr .b i { display: block; height: 100%; background: linear-gradient(90deg, var(--accent), var(--violet)); }
+#drives .gpu { margin-left: auto; text-align: right; font-size: 14px; color: var(--faint); }
+</style>
+</head>
+<body>
+<canvas id="bg"></canvas>
+<div class="vignette"></div>
+<main>
+  <div id="head"><div class="t">--:--</div><div><div class="d"></div><div class="u"></div></div></div>
+
+  <div id="claude" class="card">
+    <div class="ring">
+      <svg viewBox="0 0 112 112"><defs><linearGradient id="cg"><stop offset="0" stop-color="#9d7cd8"/><stop offset="1" stop-color="#7aa2f7"/></linearGradient></defs>
+        <circle class="tr" cx="56" cy="56" r="48"/><circle class="fg" cx="56" cy="56" r="48" stroke-dasharray="301.6" stroke-dashoffset="301.6"/></svg>
+      <div class="pct">–</div>
+    </div>
+    <div style="min-width:0"><div class="k">Claude, 5-hour window</div><div class="sub" id="cu" style="font-size:16px;color:var(--ink);margin-top:6px">–</div>
+      <div class="sub" id="cr"></div><div class="hist" title="Your last 10 five-hour windows"></div></div>
+  </div>
+
+  <div id="np" class="card idle">
+    <div class="glow"></div>
+    <div class="art"></div>
+    <div class="meta">
+      <div class="k">Now playing</div>
+      <div class="title">Nothing playing</div><div class="artist">Play some music</div>
+      <div class="prog"><i></i></div><div class="times"><span id="tp">0:00</span><span id="te">0:00</span></div>
+      <div class="ctl">
+        <button data-c="prev"><svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
+        <button data-c="toggle" class="main" id="pp"><svg viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></svg></button>
+        <button data-c="next"><svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
+      </div>
+    </div>
+  </div>
+
+  <div id="top" class="card"><div class="k">Busiest apps</div><table></table></div>
+
+  <div class="card g" id="gcpu"><div class="row"><div><div class="k">CPU</div><div class="big">–</div></div><div class="side sub" id="cpuN"></div></div>
+    <div class="cores"></div><canvas></canvas></div>
+  <div class="card g" id="ggpu"><div class="row"><div><div class="k">GPU</div><div class="big">–</div></div><div class="side"><div class="k">Temp</div><div class="big" id="gt">–</div></div></div><canvas></canvas></div>
+  <div class="card g" id="gmem"><div class="row"><div><div class="k">RAM</div><div class="big">–</div></div><div class="side"><div class="k">VRAM</div><div class="big" id="vr">–</div></div></div><canvas></canvas></div>
+  <div class="card g" id="gnet"><div class="row"><div><div class="k">Down</div><div class="big">–</div></div><div class="side"><div class="k">Up</div><div class="big" id="nu">–</div></div></div><canvas></canvas></div>
+
+  <div id="drives" class="card"></div>
+</main>
+
+<script src="bg.js"></script>
+<script>
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const api = () => window.pywebview && pywebview.api;
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const N = 120;  // ~3 minutes of history at 1.5 s
+const H = { cpu: [], gpu: [], temp: [], ram: [], vram: [], down: [], up: [] };
+const push = (k, v) => { H[k].push(v); if (H[k].length > N) H[k].shift(); };
+
+/* sparkline: series = [{data, max, color, fill}] */
+function spark(canvas, series) {
+  const r = canvas.getBoundingClientRect(), d = devicePixelRatio || 1;
+  if (canvas.width !== Math.round(r.width * d)) { canvas.width = r.width * d; canvas.height = r.height * d; }
+  const x = canvas.getContext('2d'), W = canvas.width, Hh = canvas.height;
+  x.clearRect(0, 0, W, Hh);
+  x.strokeStyle = 'rgba(255,255,255,.04)'; x.lineWidth = d;
+  for (let i = 1; i < 4; i++) { const y = Hh * i / 4; x.beginPath(); x.moveTo(0, y); x.lineTo(W, y); x.stroke(); }
+  for (const s of series) {
+    const pts = s.data; if (pts.length < 2) continue;
+    const px = i => W * (i + N - pts.length) / (N - 1), py = v => Hh - 3 * d - (Hh - 6 * d) * Math.min(1, v / s.max);
+    x.beginPath(); pts.forEach((v, i) => i ? x.lineTo(px(i), py(v)) : x.moveTo(px(i), py(v)));
+    if (s.fill) {
+      x.save(); x.lineTo(px(pts.length - 1), Hh); x.lineTo(px(0), Hh); x.closePath();
+      const g = x.createLinearGradient(0, 0, 0, Hh); g.addColorStop(0, s.fill); g.addColorStop(1, 'rgba(0,0,0,0)');
+      x.fillStyle = g; x.fill(); x.restore();
+      x.beginPath(); pts.forEach((v, i) => i ? x.lineTo(px(i), py(v)) : x.moveTo(px(i), py(v)));
+    }
+    x.strokeStyle = s.color; x.lineWidth = 2 * d; x.lineJoin = 'round'; x.stroke();
+  }
+}
+const rate = b => b > 1048576 ? `${(b / 1048576).toFixed(1)}<small>MB/s</small>` : `${(b / 1024).toFixed(0)}<small>KB/s</small>`;
+const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+const dur = s => { const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return h ? `${h}h ${m}m` : `${m}m`; };
+
+function clock() {
+  const d = new Date();
+  $('#head .t').textContent = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).replace(/\s?[AP]M/i, '');
+  $('#head .d').textContent = d.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' });
+}
+setInterval(clock, 1000); clock();
+
+let media = null, lastArt = null;
+async function poll() {
+  if (!api()) return;
+  const { stats: s, media: m } = await api().poll();
+  if (s) {
+    push('cpu', s.cpu); push('ram', s.ram); push('down', s.down); push('up', s.up);
+    $('#gcpu .big').innerHTML = `${s.cpu.toFixed(0)}<small>%</small>`;
+    $('#cpuN').textContent = `${s.cores.length} threads`;
+    const cores = $('.cores');
+    if (cores.children.length !== s.cores.length) cores.innerHTML = s.cores.map(() => '<i><b></b></i>').join('');
+    s.cores.forEach((v, i) => cores.children[i].firstChild.style.height = v + '%');
+    $('#gmem .big').innerHTML = `${s.ram.toFixed(1)}<small>/ ${s.ramTotal.toFixed(0)} GB</small>`;
+    $('#gnet .big').innerHTML = rate(s.down); $('#nu').innerHTML = rate(s.up);
+    if (s.gpu) {
+      const g = s.gpu; push('gpu', g.load); push('temp', g.temp); push('vram', g.vram);
+      $('#ggpu .big').innerHTML = `${g.load.toFixed(0)}<small>%</small>`;
+      $('#gt').innerHTML = `${g.temp.toFixed(0)}<small>°C</small>`;
+      $('#ggpu').classList.toggle('hot', g.temp >= 80);
+      $('#vr').innerHTML = `${g.vram.toFixed(1)}<small>/ ${g.vramTotal.toFixed(0)} GB</small>`;
+      $('#drives').dataset.gpu = `${g.name} · ${g.clock.toFixed(0)} MHz`;
+    }
+    const netMax = Math.max(65536, ...H.down, ...H.up) * 1.1;
+    spark($('#gcpu canvas'), [{ data: H.cpu, max: 100, color: '#7aa2f7', fill: 'rgba(122,162,247,.22)' }]);
+    spark($('#ggpu canvas'), [{ data: H.gpu, max: 100, color: '#9d7cd8', fill: 'rgba(157,124,216,.22)' }, { data: H.temp, max: 100, color: 'rgba(247,118,142,.7)' }]);
+    spark($('#gmem canvas'), [{ data: H.ram, max: s.ramTotal, color: '#7dcfff', fill: 'rgba(125,207,255,.18)' }, { data: H.vram, max: s.gpu ? s.gpu.vramTotal : 16, color: 'rgba(157,124,216,.8)' }]);
+    spark($('#gnet canvas'), [{ data: H.down, max: netMax, color: '#7aa2f7', fill: 'rgba(122,162,247,.18)' }, { data: H.up, max: netMax, color: 'rgba(158,206,106,.8)' }]);
+    const maxCpu = Math.max(5, ...s.top.map(t => t.cpu));
+    $('#top table').innerHTML = s.top.map(t => `<tr><td class="n">${esc(t.name)}</td>
+      <td class="bar"><div><i style="width:${(t.cpu / maxCpu * 100).toFixed(0)}%"></i></div></td>
+      <td class="v">${t.cpu.toFixed(1)}%</td><td class="v">${t.mem > 1024 ? (t.mem / 1024).toFixed(1) + ' GB' : t.mem.toFixed(0) + ' MB'}</td></tr>`).join('');
+    $('#drives').innerHTML = s.drives.map(d => `<div class="dr"><div class="l">${esc(d.name)}<span>${d.free > 1024 ? (d.free / 1024).toFixed(2) + ' TB' : d.free.toFixed(0) + ' GB'} free of ${d.total > 1024 ? (d.total / 1024).toFixed(1) + ' TB' : d.total.toFixed(0) + ' GB'}</span></div>
+      <div class="b"><i style="width:${(100 - d.free / d.total * 100).toFixed(1)}%"></i></div></div>`).join('') +
+      `<div class="gpu">${esc($('#drives').dataset.gpu || '')}</div>`;
+    $('#head .u').textContent = `up ${dur(s.uptime)}`;
+  }
+  media = m;
+  $('#np').classList.toggle('idle', !m || !m.title);
+  $('#np .title').textContent = m && m.title || 'Nothing playing';
+  $('#np .artist').textContent = m && m.title ? m.artist : 'Play some music';
+  const art = m && m.art ? `url(${m.art})` : '';
+  if (art !== lastArt) { $('#np .art').style.backgroundImage = art; $('#np .glow').style.backgroundImage = art; lastArt = art; }
+  $('#pp').innerHTML = m && m.playing ? '<svg viewBox="0 0 24 24"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>' : '<svg viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></svg>';
+}
+setInterval(() => {
+  const m = media; let pos = 0, end = 0;
+  if (m && m.end > 0) { end = m.end; pos = Math.min(end, m.pos + (m.playing ? Date.now() / 1000 - m.updated : 0)); }
+  $('#np .prog i').style.width = (end ? pos / end * 100 : 0) + '%';
+  $('#tp').textContent = mmss(pos); $('#te').textContent = mmss(end);
+}, 500);
+$$('#np button').forEach(b => b.onclick = () => { api() && api().media_cmd(b.dataset.c); setTimeout(poll, 400); });
+
+async function claude() {
+  if (!api()) return;
+  const c = await api().claude(); $('#claude').hidden = !c; if (!c) return;  // turned off in the quick menu
+  $('#claude .fg').style.strokeDashoffset = 301.6 * (1 - Math.min(c.pct, 1));
+  $('#claude .pct').textContent = Math.round(c.pct * 100) + '%';
+  $('#cu').textContent = c.used ? `${(c.used / 1000).toFixed(0)}k tokens` : 'Idle';
+  $('#cr').textContent = c.resetIn ? `resets in ${dur(c.resetIn)}` : 'starts on next use';
+  const mx = Math.max(1, ...c.history.map(h => h.tokens));
+  $('#claude .hist').innerHTML = c.history.map(h => `<i class="${h.active ? 'on' : ''}" style="height:${Math.max(6, h.tokens / mx * 100)}%"></i>`).join('');
+}
+
+let shown = true;
+window.onShown = () => { shown = true; bg.pause(false); poll(); claude(); };
+window.onHidden = () => { shown = false; bg.pause(true); };
+addEventListener('contextmenu', e => e.preventDefault());
+addEventListener('blur', () => api() && api().blurred());
+addEventListener('focus', () => api() && api().focused());
+addEventListener('pywebviewready', async () => {
+  if (!(await api().config()).visible) { shown = false; bg.pause(true); }  // started hidden at login
+  poll(); claude();
+  setInterval(() => shown && poll(), 1500); setInterval(() => shown && claude(), 30000);
+});
+</script>
+</body>
+</html>
